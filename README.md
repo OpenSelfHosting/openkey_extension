@@ -164,3 +164,14 @@ Dev builds without the packaged host binary also install the Python host via **S
 
 Paste from the app (**Settings → Browser extension → Copy offline vault link**) is optional (offline/air-gapped bootstrap). After a successful login, unlock material is cached locally; nested folders sync via collection `parent_uuid`. Decrypted entry payloads include `tags`, `fields`, `fieldOrder`, and `icon` to match the app. Cards (`type: card`), crypto wallets (`type: crypto`), and developer secrets (`type: secret`) use reserved collections `__wallets__` / `__crypto_wallets__` / `__dev_secrets__`. Attachments sync via `/sync` blobs or `GET /attachments/{uuid}/content` (optional server `content_type` metadata). Nearby LAN vault clone does not go through the extension.
 # openkey_extension
+
+---
+
+## Support this project
+
+If this project is useful to you, consider supporting its continued development:
+
+<p align="center">
+  <a href="https://asimawdah.gumroad.com/l/vdyijs"><img src="https://img.shields.io/badge/☕_One--time_support-$5%2B-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=000000" alt="One-time support — $5+" /></a>
+  <a href="https://asimawdah.gumroad.com/l/qfngwe"><img src="https://img.shields.io/badge/♥_Monthly_support-$5%2B-EA4AAA?style=for-the-badge" alt="Monthly support — $5+" /></a>
+</p>
