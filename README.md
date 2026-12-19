@@ -10,7 +10,7 @@ MV3 extension with:
 
 1. **Standalone vault** — unlock with master password, sync ciphertext from your self-hosted OpenKey server
 2. **Native bridge** — when the desktop OpenKey app is unlocked, fill (and save) via native messaging
-3. **Autofill** — field-anchored picker matching the OpenKey app (username + masked password, Suggest password, Unlock / Manage), plus overlays, context menu, and keyboard shortcut
+3. **Autofill** — field-anchored picker matching the OpenKey app (username + masked password, Suggest password, Unlock / Manage). Suggestions rank by URL plus vault title, notes, tags, and the username already typed. Login fields open the picker on focus; the OpenKey app icon is not drawn inside those inputs. Card and token fields still use overlays. Context menu and keyboard shortcut remain available.
 4. **Save / update** — capture new logins from the page and store them in the vault
 5. **Passkeys** — intercepts WebAuthn `create` / `get` on sites, stores ES256 credentials in the vault (extension unlocked)
 6. **Cards, crypto & secrets** — browse payment cards, crypto wallets, and developer secrets (API tokens, SSH keys, `.env`); fill card forms and token fields; copy wallet address / secrets
@@ -75,7 +75,7 @@ After a login form submit (or login button / Enter), the content script offers a
 1. **Native bridge** — when the desktop app is unlocked (`createEntry` / `updateEntry`)
 2. **Standalone vault** — encrypt locally and push ciphertext through `POST /sync`
 
-Duplicates with the same host + username + password are ignored; a changed password prompts an update.
+Matching uses the page URL plus vault title, notes, tags, and extra fields, then the captured username. Duplicates with the same account + password are ignored; a changed password updates the matching login.
 
 ## Native messaging
 

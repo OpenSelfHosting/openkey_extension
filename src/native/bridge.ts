@@ -35,7 +35,12 @@ export type NativeCryptoPayload = {
 
 export type NativeRequest =
   | { type: "ping" }
-  | { type: "listForOrigin"; origin: string }
+  | {
+      type: "listForOrigin";
+      origin: string;
+      pageTitle?: string;
+      username?: string;
+    }
   | { type: "listEntries"; origin?: string }
   | { type: "listCards" }
   | { type: "listCrypto" }

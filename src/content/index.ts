@@ -81,14 +81,17 @@ type OverlayIcon = {
 const overlayIcons: OverlayIcon[] = [];
 let unlockCheckedAt = 0;
 const UNLOCK_TTL_MS = 2500;
-const ORIGIN_ENTRIES_TTL_MS = 4000;
 const OVERLAY_SYNC_DEBOUNCE_MS = 80;
 
-let originFillCache: {
-  href: string;
-  at: number;
-  entries: DecryptedEntry[];
-} | null = null;
+function pageMatchHints(): { pageTitle: string; username: string } {
+  const passwords = findPasswordFields();
+  const pwd = passwords[0];
+  const user = pwd ? findUsernameField(pwd) : findUsernameCandidateFields()[0];
+  return {
+    pageTitle: document.title || "",
+    username: user?.value?.trim() ?? "",
+  };
+}
 
 const AUTOFILL_ICON_OPTS = { preferSiteArtwork: true as const };
 
@@ -144,7 +147,6 @@ function applySessionUnlock(unlocked: boolean): void {
   const wasUnlocked = vaultUnlocked === true;
   vaultUnlocked = unlocked;
   unlockCheckedAt = Date.now();
-  originFillCache = null;
   const waiters = [...unlockWaiters];
   unlockWaiters.clear();
   for (const w of waiters) w(unlocked);
@@ -369,9 +371,16 @@ async function openLoginAutofill(
     if (!unlocked) {
       return;
     }
+    const hints = pageMatchHints();
     const res = await chrome.runtime.sendMessage({
       type: "ENTRIES_FOR_ORIGIN",
       origin: location.href,
+      pageTitle: hints.pageTitle,
+      username:
+        opts?.usernameField?.value?.trim() ||
+        (field instanceof HTMLInputElement && field.type !== "password"
+          ? field.value.trim()
+          : hints.username),
     });
     const entries = (res?.entries ?? []) as DecryptedEntry[];
     const includeSuggest = shouldSuggestPassword({
@@ -439,26 +448,6 @@ function isVisible(el: HTMLElement): boolean {
   if (style.visibility === "hidden" || style.display === "none") return false;
   const r = el.getBoundingClientRect();
   return r.width >= 2 && r.height >= 2;
-}
-
-async function entriesForOrigin(force = false): Promise<DecryptedEntry[]> {
-  const href = location.href;
-  const now = Date.now();
-  if (
-    !force &&
-    originFillCache &&
-    originFillCache.href === href &&
-    now - originFillCache.at < ORIGIN_ENTRIES_TTL_MS
-  ) {
-    return originFillCache.entries;
-  }
-  const res = await chrome.runtime.sendMessage({
-    type: "ENTRIES_FOR_ORIGIN",
-    origin: href,
-  });
-  const entries = (res?.entries ?? []) as DecryptedEntry[];
-  originFillCache = { href, at: now, entries };
-  return entries;
 }
 
 function findPasswordFields(root: ParentNode = document): HTMLInputElement[] {
@@ -664,16 +653,6 @@ function findUsernameCandidateFields(): HTMLInputElement[] {
         hint: fieldHint(el),
       }),
     );
-}
-
-/** Username/email fields not already covered by a password-field overlay. */
-function findStandaloneUsernameFields(
-  linkedToPassword: Set<HTMLInputElement>,
-  skip: ReadonlySet<Element>,
-): HTMLInputElement[] {
-  return findUsernameCandidateFields().filter(
-    (f) => !linkedToPassword.has(f) && !skip.has(f),
-  );
 }
 
 function findUsernameNearToken(
@@ -1013,56 +992,13 @@ function syncOverlayIcons(): void {
     const unlocked = await refreshUnlockState();
     if (gen !== overlaySyncGen) return;
     const tokenFields = findTokenFields();
-    const tokenSet = new Set(tokenFields);
-    const linkedUsers = new Set<HTMLInputElement>();
-    let loginVisual: PickerVisual | null = null;
-    if (unlocked) {
-      try {
-        const entries = await entriesForOrigin();
-        if (gen !== overlaySyncGen) return;
-        const first = entries[0];
-        if (first) {
-          loginVisual = pickerVisual(
-            {
-              icon: first.icon,
-              title: first.title,
-              urls: first.urls,
-              username: fillUsername(first) || first.username,
-              ...pageArtwork(),
-            },
-            AUTOFILL_ICON_OPTS,
-          );
-        }
-      } catch {
-        loginVisual = null;
+
+    for (let i = overlayIcons.length - 1; i >= 0; i--) {
+      const icon = overlayIcons[i]!;
+      if (icon.kind === "password" || icon.kind === "username") {
+        removeOverlayIcon(icon);
+        overlayIcons.splice(i, 1);
       }
-    }
-
-    for (const pwd of findPasswordFields()) {
-      if (tokenSet.has(pwd)) continue;
-      const linked = findUsernameField(pwd);
-      if (linked) linkedUsers.add(linked);
-      mountOverlayIcon({
-        field: pwd,
-        kind: "password",
-        title: unlocked ? "Fill with OpenKey" : "Unlock OpenKey",
-        visual: loginVisual,
-        unlocked,
-        onClick: () =>
-          openLoginAutofill(pwd, { passwordField: pwd }),
-      });
-    }
-
-    for (const user of findStandaloneUsernameFields(linkedUsers, tokenSet)) {
-      mountOverlayIcon({
-        field: user,
-        kind: "username",
-        title: unlocked ? "Fill username with OpenKey" : "Unlock OpenKey",
-        visual: loginVisual,
-        unlocked,
-        onClick: () =>
-          openLoginAutofill(user, { usernameField: user }),
-      });
     }
 
     const numberField = findCardFields().number;
@@ -1230,6 +1166,7 @@ async function maybeOfferSave(): Promise<void> {
       username: login.username,
       password: login.password,
       url: location.href,
+      pageTitle: document.title || "",
       pageIconUrl: documentFaviconUrl(document),
     })) as CaptureResponse;
     if (!res || res.action === "none") return;

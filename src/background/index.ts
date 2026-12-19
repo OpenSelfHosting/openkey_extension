@@ -467,7 +467,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           break;
         case "ENTRIES_FOR_ORIGIN": {
           const origin = message.origin || sender.tab?.url || "";
-          const entries = await entriesForOrigin(origin);
+          const entries = await entriesForOrigin(origin, {
+            pageTitle: message.pageTitle
+              ? String(message.pageTitle)
+              : undefined,
+            username: message.username ? String(message.username) : undefined,
+          });
           sendResponse({
             entries: entries.map((e) => {
               const withCode = withTotp(e);
@@ -693,6 +698,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             username: String(message.username ?? ""),
             password: String(message.password ?? ""),
             url: String(message.url ?? sender.tab?.url ?? ""),
+            pageTitle: message.pageTitle
+              ? String(message.pageTitle)
+              : undefined,
             pageIconUrl: message.pageIconUrl
               ? String(message.pageIconUrl)
               : undefined,

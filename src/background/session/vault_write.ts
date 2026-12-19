@@ -992,6 +992,7 @@ export async function persistCapturedLogin(input: {
   username: string;
   password: string;
   url: string;
+  pageTitle?: string;
   pageIconUrl?: string;
 }): Promise<CapturePersistResult> {
   const decision = await decideCapture(input);

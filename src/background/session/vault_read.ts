@@ -3,7 +3,10 @@
  */
 import { decryptString } from "../../crypto/crypto";
 import { listCollections, listEntries } from "../../db/store";
-import { matchAndRankByUrls } from "../../shared/url_match";
+import {
+  matchAndRankLogins,
+  type PageMatchContext,
+} from "../../shared/vault_match";
 import {
   resolveCaptureDecision,
   type CaptureDecision,
@@ -273,36 +276,53 @@ export async function secretsForOrigin(
 export function matchEntriesForOrigin(
   entries: DecryptedEntry[],
   origin: string,
+  extra?: Omit<PageMatchContext, "href">,
 ): DecryptedEntry[] {
-  return matchAndRankByUrls(entries, origin);
+  return matchAndRankLogins(entries, { href: origin, ...extra });
 }
 
 export async function entriesForOrigin(
   origin: string,
+  extra?: Omit<PageMatchContext, "href">,
 ): Promise<DecryptedEntry[]> {
   const session = await getSession();
   if (session.mode === "native") {
     const res = await nativeRequest(
-      { type: "listForOrigin", origin },
+      {
+        type: "listForOrigin",
+        origin,
+        pageTitle: extra?.pageTitle,
+        username: extra?.username,
+      },
       NATIVE_LIST_TIMEOUT_MS,
     );
     if (res.ok && "entries" in res) {
-      return res.entries.map((e) => asLoginFromNative(e));
+      return matchEntriesForOrigin(
+        res.entries.map((e) => asLoginFromNative(e)),
+        origin,
+        extra,
+      );
     }
   }
   if (!(await isUnlocked())) return [];
   const all = await decryptLocalEntries();
-  return matchEntriesForOrigin(all, origin);
+  return matchEntriesForOrigin(all, origin, extra);
 }
 
 export async function decideCapture(input: {
   username: string;
   password: string;
   url: string;
+  pageTitle?: string;
 }): Promise<CaptureDecision> {
   const unlocked = await isUnlocked();
   const matches = unlocked
-    ? (await entriesForOrigin(input.url)).map((e) => ({
+    ? (
+        await entriesForOrigin(input.url, {
+          pageTitle: input.pageTitle,
+          username: input.username,
+        })
+      ).map((e) => ({
         uuid: e.uuid,
         title: e.title,
         username: fillUsername(e),

@@ -21,9 +21,26 @@ export function titleFromUrl(url: string): string {
   }
 }
 
+function sameUsername(existing: string, captured: string): boolean {
+  return existing.trim().toLowerCase() === captured.trim().toLowerCase();
+}
+
+function updateOrNone(
+  target: CaptureMatch,
+  password: string,
+  url: string,
+): CaptureDecision {
+  if (target.password === password) return { action: "none" };
+  return {
+    action: "update",
+    uuid: target.uuid,
+    title: target.title || titleFromUrl(url),
+  };
+}
+
 /**
  * Decide whether a password capture should save, update, or no-op.
- * Matches are expected to already be filtered to the page origin.
+ * Matches are expected to already be filtered and ranked for the page.
  */
 export function resolveCaptureDecision(
   input: { username: string; password: string; url: string },
@@ -35,23 +52,35 @@ export function resolveCaptureDecision(
   }
 
   const user = input.username.trim().toLowerCase();
-  const sameUser = options.matches.filter((e) => {
-    const existing = e.username.trim().toLowerCase();
-    if (!user && !existing) return true;
-    return existing === user;
-  });
 
-  if (!sameUser.length) {
+  if (user) {
+    const sameUser = options.matches.filter((e) =>
+      sameUsername(e.username, user),
+    );
+    if (sameUser.length) {
+      const stored = sameUser.find((e) => e.password === input.password);
+      if (stored) return { action: "none" };
+      return updateOrNone(sameUser[0]!, input.password, input.url);
+    }
+
+    const blankUser = options.matches.filter((e) => !e.username.trim());
+    if (blankUser.length === 1) {
+      return updateOrNone(blankUser[0]!, input.password, input.url);
+    }
+
     return { action: "save", title: titleFromUrl(input.url) };
   }
 
-  const identical = sameUser.find((e) => e.password === input.password);
-  if (identical) return { action: "none" };
+  const blankUser = options.matches.filter((e) => !e.username.trim());
+  if (blankUser.length) {
+    const stored = blankUser.find((e) => e.password === input.password);
+    if (stored) return { action: "none" };
+    return updateOrNone(blankUser[0]!, input.password, input.url);
+  }
 
-  const target = sameUser[0]!;
-  return {
-    action: "update",
-    uuid: target.uuid,
-    title: target.title || titleFromUrl(input.url),
-  };
+  if (options.matches.length === 1) {
+    return updateOrNone(options.matches[0]!, input.password, input.url);
+  }
+
+  return { action: "save", title: titleFromUrl(input.url) };
 }

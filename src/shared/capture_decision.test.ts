@@ -63,4 +63,47 @@ describe("resolveCaptureDecision", () => {
       ),
     ).toEqual({ action: "update", uuid: "u1", title: "Example" });
   });
+
+  it("updates the only site match when the captured username is empty", () => {
+    expect(
+      resolveCaptureDecision(
+        { username: "", password: "new", url },
+        { unlocked: true, matches },
+      ),
+    ).toEqual({ action: "update", uuid: "u1", title: "Example" });
+  });
+
+  it("fills a blank stored username instead of creating a duplicate", () => {
+    expect(
+      resolveCaptureDecision(
+        { username: "alice", password: "new", url },
+        {
+          unlocked: true,
+          matches: [
+            { uuid: "blank", title: "Example", username: "", password: "old" },
+          ],
+        },
+      ),
+    ).toEqual({ action: "update", uuid: "blank", title: "Example" });
+  });
+
+  it("saves a new account when several matches exist and username is empty", () => {
+    expect(
+      resolveCaptureDecision(
+        { username: "", password: "new", url },
+        {
+          unlocked: true,
+          matches: [
+            ...matches,
+            {
+              uuid: "u2",
+              title: "Example 2",
+              username: "bob",
+              password: "other",
+            },
+          ],
+        },
+      ),
+    ).toEqual({ action: "save", title: "example.com" });
+  });
 });
