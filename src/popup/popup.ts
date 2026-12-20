@@ -3479,6 +3479,17 @@ async function bootstrapLocked() {
   });
 }
 
+chrome.runtime.onMessage.addListener((message) => {
+  if (
+    message?.type === "VAULT_UPDATED" &&
+    unlockedView &&
+    !unlockedView.hidden &&
+    !editor
+  ) {
+    void refresh();
+  }
+});
+
 void (async () => {
   await bootstrapLocked();
   await refresh();

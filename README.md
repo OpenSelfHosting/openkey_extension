@@ -73,7 +73,7 @@ Unlock the extension, then register/sign-in on a WebAuthn demo (e.g. https://web
 After a login form submit (or login button / Enter), the content script offers an in-page banner to **Save** or **Update** the password in OpenKey. Confirming writes via:
 
 1. **Native bridge** — when the desktop app is unlocked (`createEntry` / `updateEntry`)
-2. **Standalone vault** — encrypt locally and push ciphertext through `POST /sync`
+2. **Standalone vault** — encrypt locally and push ciphertext through `POST /sync`. While unlocked, live `WS /sync/live` plus revision polling keep the local vault current with the app and other devices.
 
 Matching uses the page URL plus vault title, notes, tags, and extra fields, then the captured username. Duplicates with the same account + password are ignored; a changed password updates the matching login.
 

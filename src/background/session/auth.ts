@@ -39,9 +39,11 @@ import {
   setSession,
   vaultKeyFromSession,
 } from "./state";
+import { startLiveSync, stopLiveSync } from "./live_sync";
 
 export async function lock(): Promise<void> {
   clearIdentityCache();
+  await stopLiveSync();
   await setSession({ unlocked: false });
 }
 
@@ -188,6 +190,7 @@ export async function unlockStandalone(
   });
 
   scheduleAutoLock();
+  await startLiveSync();
 }
 
 /** Create a new vault account on the self-hosted server, then unlock. */
@@ -273,6 +276,7 @@ export async function registerStandalone(
   } catch {
     /* empty vault is fine */
   }
+  await startLiveSync();
 }
 
 export async function linkVaultMeta(input: {
@@ -317,6 +321,7 @@ export async function unlockViaNative(): Promise<{ ok: boolean; error?: string }
   }
   await setSession({ unlocked: true, mode: "native" });
   scheduleAutoLock();
+  await startLiveSync();
   return { ok: true };
 }
 

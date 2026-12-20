@@ -25,6 +25,12 @@ export {
 } from "./session/state";
 
 export { syncNow, listEntryAttachments, downloadAttachment } from "./session/sync";
+export {
+  startLiveSync,
+  stopLiveSync,
+  resumeLiveSyncIfUnlocked,
+  syncIfStale,
+} from "./session/live_sync";
 
 export {
   decryptLocalItems,

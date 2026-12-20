@@ -94,7 +94,13 @@ export type NativeRequest =
   | { type: "deleteCrypto"; uuid: string };
 
 export type NativeResponse =
-  | { ok: true; unlocked: boolean }
+  | {
+      ok: true;
+      unlocked: boolean;
+      vaultGeneration?: number;
+      pro?: boolean;
+      sharingRequiresPro?: boolean;
+    }
   | {
       ok: true;
       entries: DecryptedEntry[];

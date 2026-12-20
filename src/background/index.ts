@@ -55,12 +55,15 @@ import {
   scheduleAutoLock,
   syncActionBadge,
   exposeSessionToPages,
+  resumeLiveSyncIfUnlocked,
+  syncIfStale,
 } from "./session";
 import {
   generatePassword,
   type GeneratePasswordOpts,
 } from "../crypto/crypto";
 import { getSettings, getVaultMeta, saveSettings } from "../db/store";
+import { sharingWriteAllowed } from "../shared/sharing_pro";
 import type { ShareRecord } from "../sync/api";
 import type {
   CardPayload,
@@ -79,6 +82,7 @@ import { generateTotp } from "../shared/totp";
 import { getSession } from "./session/state";
 
 void exposeSessionToPages().then(() => syncActionBadge());
+void resumeLiveSyncIfUnlocked();
 
 /** Attach a current TOTP code so content scripts can fill OTP fields. */
 function withTotp(entry: DecryptedEntry): DecryptedEntry & { totpCode?: string } {
@@ -136,6 +140,7 @@ async function copyFieldInTab(
     await toastInTab(tabId, "Unlock OpenKey to copy");
     return;
   }
+  await syncIfStale();
   const matches = await entriesForOrigin(url);
   if (!matches.length) {
     await toastInTab(tabId, "No logins for this site — save one in OpenKey");
@@ -174,6 +179,7 @@ async function fillLoginInTab(tabId: number, url: string): Promise<void> {
     await toastInTab(tabId, "Unlock OpenKey to autofill");
     return;
   }
+  await syncIfStale();
   const matches = await entriesForOrigin(url);
   if (!matches.length) {
     await toastInTab(tabId, "No logins for this site — save one in OpenKey");
@@ -318,6 +324,23 @@ chrome.commands.onCommand.addListener(async (command) => {
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   void (async () => {
     try {
+      const sharingWrites = new Set([
+        "SHARE_ENTRY",
+        "PUBLISH_IDENTITY_KEYS",
+        "CREATE_ORG",
+        "INVITE_ORG_MEMBER",
+        "CREATE_ORG_COLLECTION",
+        "CREATE_ORG_ENTRY",
+        "DELETE_ORG_ENTRY",
+        "REMOVE_ORG_MEMBER",
+      ]);
+      if (sharingWrites.has(String(message.type ?? ""))) {
+        const allowed = await sharingWriteAllowed();
+        if (!allowed.ok) {
+          sendResponse({ ok: false, error: allowed.error });
+          return;
+        }
+      }
       switch (message.type) {
         case "GET_STATUS": {
           const meta = await getVaultMeta();
@@ -400,18 +423,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           sendResponse({ ok: true });
           break;
         case "LIST_VAULT":
+          await syncIfStale();
           sendResponse(await listVaultSnapshot());
           break;
         case "LIST_ENTRIES":
+          await syncIfStale();
           sendResponse({ entries: await decryptLocalEntries() });
           break;
         case "LIST_CARDS":
+          await syncIfStale();
           sendResponse({ cards: await decryptLocalCards() });
           break;
         case "LIST_CRYPTO":
+          await syncIfStale();
           sendResponse({ wallets: await decryptLocalCrypto() });
           break;
         case "LIST_SECRETS":
+          await syncIfStale();
           sendResponse({ secrets: await decryptLocalSecrets() });
           break;
         case "LIST_ATTACHMENTS":
@@ -466,6 +494,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           sendResponse({ ok: true });
           break;
         case "ENTRIES_FOR_ORIGIN": {
+          await syncIfStale();
           const origin = message.origin || sender.tab?.url || "";
           const entries = await entriesForOrigin(origin, {
             pageTitle: message.pageTitle
